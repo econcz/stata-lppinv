@@ -1,26 +1,30 @@
 {smcl}
-{* *! version 1.1.0  20nov2025}{...}
+{* *! version 2.0.0  27nov2026}{...}
 {viewerjumpto "Syntax" "lppinv##syntax"}{...}
 {viewerjumpto "Description" "lppinv##description"}{...}
+{viewerjumpto "Methods" "lppinv##methods"}{...}
 {viewerjumpto "Postestimation" "lppinv##postestimation"}{...}
 {viewerjumpto "Remarks" "lppinv##remarks"}{...}
 {viewerjumpto "Examples" "lppinv##examples"}{...}
 {viewerjumpto "Stored results" "lppinv##results"}{...}
+{viewerjumpto "Warnings and troubleshooting" "lppinv##warnings"}{...}
+{viewerjumpto "Limitations" "lppinv##limitations"}{...}
+{viewerjumpto "What's new" "lppinv##whatsnew"}{...}
 
 {title:Title}
 {phang}
-{cmd:lppinv} {hline 2} Linear Programming via Regularized Least Squares (LPPinv)
-is a modular two-step estimator for solving underdetermined, ill-posed, or
-structurally constrained linear and quadratic programming problems using
-least-squares and convex optimization
+{cmd:lppinv} {hline 2} Linear Programming via Regularized Least Squares
+(LPPinv), a two-step estimator for underdetermined, ill-posed or infeasible
+systems of linear inequality, equality and bound constraints using least
+squares and convex optimization
 
 {title:Requirements}
 
 {phang}
-Because Stata does not provide native convex optimization tools, estimation is
-performed using the Python 3 module {bf:pylppinv}, which must be installed and
-available to Stata's Python integration. Installation can be performed from the
-system shell:
+Stata has no native convex optimization tools, so the estimation is performed
+by the Python 3 module {bf:pylppinv} (version {bf:5.0.0} or later, with
+{bf:pyclsp} 5.0.0 or later) through Stata's Python integration. The module
+can be installed from the system shell:
 
 {phang}
 {cmd:. shell pip {space 1} install {space 18}pylppinv}{p_end}
@@ -41,124 +45,115 @@ system shell:
 {synoptline}
 
 {syntab:Problem definition}
-{synopt :{it:string}}One of: {bf:nonneg} - enforce nonnegativity constraints,
-        the standard setting in real-world linear and quadratic programming
-        problems, or {bf:free} - enforce no constraints.{p_end}
+{synopt :{it:string}}Mode, starting with {bf:non} or {bf:free}
+        (case-insensitive): {bf:nonneg} {hline 1} a lower bound of {bf:0} on
+        every variable without a lower bound, the standard setting of linear
+        and quadratic programming; {bf:free} {hline 1} no default
+        bounds.{p_end}
 
 {syntab:Right-hand side}
-{synopt :{opth bub:(strings:string)}}Right-hand side vector for inequality
-        constraints, {help varname:{it:varname}} or
-        {it:name of an existing matrix}. Please note that at least one of
-        {bf:bub({help strings:{it:string}})} or
-        {bf:beq({help strings:{it:string}})} must be provided, matched by
-        a corresponding {bf:aub({help strings:{it:string}})} or
-        {bf:aeq({help strings:{it:string}})}.{p_end}
-{synopt :{opth beq:(strings:string)}}Right-hand side vector for equality
-        constraints, {help varname:{it:varname}} or
-        {it:name of an existing matrix}. Please note that at least one of
-        {bf:bub({help strings:{it:string}})} or
-        {bf:beq({help strings:{it:string}})} must be provided, matched by
-        a corresponding {bf:aub({help strings:{it:string}})} or
-        {bf:aeq({help strings:{it:string}})}.{p_end}
+{synopt :{opth bub:(strings:string)}}Right-hand side {bf:b}ᵤ of the
+        inequality rows, a {help varname:{it:varname}} or the name of an
+        existing matrix. A missing value ({bf:+∞}) imposes no restriction,
+        and its row is dropped.{p_end}
+{synopt :{opth beq:(strings:string)}}Right-hand side {bf:b}ₑ of the
+        equality rows, a {help varname:{it:varname}} or the name of an
+        existing matrix.{p_end}
 
 {syntab:Left-hand side}
-{synopt :{opth aub:(strings:string)}}Matrix for inequality constraints
-        {bf:aub({help strings:{it:string}})} ⋅ {bf:x} ≤
-        {bf:bub({help strings:{it:string}})}, {help varlist:{it:varlist}}
-        or {it:name of an existing matrix}. Please note that at least one of
-        {bf:aub({help strings:{it:string}})} or
-        {bf:aeq({help strings:{it:string}})} must be provided, matched by
-        a corresponding {bf:bub({help strings:{it:string}})} or
-        {bf:beq({help strings:{it:string}})}.{p_end}
-{synopt :{opth aeq:(strings:string)}}Matrix for equality constraints
-        {bf:aeq({help strings:{it:string}})} ⋅ {bf:x} =
-        {bf:beq({help strings:{it:string}})}, {help varlist:{it:varlist}}
-        or {it:name of an existing matrix}. Please note that at least one of
-        {bf:aub({help strings:{it:string}})} or
-        {bf:aeq({help strings:{it:string}})} must be provided, matched by
-        a corresponding {bf:bub({help strings:{it:string}})} or
-        {bf:beq({help strings:{it:string}})}.{p_end}
+{synopt :{opth aub:(strings:string)}}Matrix {bf:A}ᵤ of the inequality rows
+        {bf:A}ᵤ{bf:x} ≤ {bf:b}ᵤ, a {help varlist:{it:varlist}} or the name of
+        an existing matrix.{p_end}
+{synopt :{opth aeq:(strings:string)}}Matrix {bf:A}ₑ of the equality rows
+        {bf:A}ₑ{bf:x} = {bf:b}ₑ, a {help varlist:{it:varlist}} or the name of
+        an existing matrix.{p_end}
+
+{p 4 6 2}
+At least one of {bf:aub()} and {bf:aeq()} must be provided, each with its
+right-hand side {bf:bub()} or {bf:beq()}.{p_end}
 
 {syntab:Prior information}
-{synopt :{opth lower:bound(numlist)}}Lower bounds on cell values. If a single
-        value is given (please use missing values {bf:.} or {bf:.a-z} for
-        {bf:-∞}), it is applied to all variables. Under {bf:nonneg}, negative
-        values in {bf:lowerbound({help numlist:{it:numlist}})} will produce an
+{synopt :{opth lower:bound(numlist)}}Lower bounds on {bf:x}: a single value
+        for all variables or one value per variable. A missing value
+        ({bf:.} or {bf:.a}{hline 1}{bf:.z}) denotes an unbounded side
+        ({bf:−∞}, or {bf:0} under {bf:nonneg}). The bounds are enforced
+        exactly in both steps. Under {bf:nonneg}, a negative bound is an
         error.{p_end}
-{synopt :{opth upper:bound(numlist)}}Upper bounds on cell values. If a single
-        value is given (please use missing values {bf:.} or {bf:.a-z} for
-        {bf:∞}), it is applied to all variables. Under {bf:nonneg}, negative
-        values in {bf:upperbound({help numlist:{it:numlist}})} will produce an
-        error.{p_end}
-{synopt :{opth replace:value(numlist)}}Final replacement value (real or missing
-        {bf:.} or {bf:.a-z}) for any cell in the solution matrix that violates
-        the bounds specified in {bf:lowerbound({help numlist:{it:numlist}})}
-        and {bf:upperbound({help numlist:{it:numlist}})} by more than a
-        tolerance equal to {bf:tolerance({help real:{it:real}})}.{p_end}
+{synopt :{opth upper:bound(numlist)}}Upper bounds on {bf:x}, specified as
+        in {bf:lowerbound()} (a missing value denotes {bf:+∞}). Under
+        {bf:nonneg}, a negative bound is an error.{p_end}
+{synopt :{opth replace:value(numlist)}}Replacement value (a number or a
+        missing value) for every element of {cmd:e(x)} that violates its
+        bounds by more than {bf:tolerance()}, a safeguard, since the bounds
+        are enforced exactly (default {bf:.}). Mutually exclusive with
+        {bf:keepestimates}.{p_end}
+{synopt :{opt keep:estimates}}Do not replace any element of
+        {cmd:e(x)}.{p_end}
+{synopt :{opt noslacks:ign}}Do not require the slacks of the inequality rows
+        to be non-negative. By default, they are, so that
+        {bf:A}ᵤ{bf:x} ≤ {bf:b}ᵤ is free on its feasible side and a
+        least-squares row on its infeasible side; with {bf:noslacksign}, the
+        inequality rows impose no sign restriction.{p_end}
+{synopt :{opt scale}}Equilibrate the columns of {bf:A}{bf:Z} to unit L2
+        norms and solve both steps in the scaled variables.{p_end}
 
 {syntab:Estimation (first step)}
-{synopt :{opth r:(#)}}Number of refinement iterations for the
-        pseudoinverse-based estimator {bf:z-hat} (default {bf:1}).{p_end}
-{synopt :{opth z:(name)}}A symmetric idempotent matrix (projector) defining
-        the subspace for Bott-Duffin pseudoinversion. By default, the identity
-        matrix is used, reducing the Bott-Duffin inverse to the Moore-Penrose
-        case.{p_end}
-{synopt :{opth rcond:(real)}}Regularization parameter for the Moore-Penrose
-        and Bott-Duffin inverses, providing numerically stable inversion and
-        ensuring convergence of singular values. If {bf:-1}, an automatic
-        tolerance equal to {bf:tolerance({help real:{it:real}})} is
-        applied. If set to a {bf:positive number} in ({bf:0}, {bf:1}),
-        it specifies the relative cutoff below which small singular values are
-        treated as zero (default {bf:0}, i.e. no regularization).{p_end}
-{synopt :{opth tol:erance(real)}}Convergence tolerance for NRMSE change
-        between refinement iterations. If {bf:-1}, an automatic tolerance
-        equal to the {it:square root of machine epsilon} is applied. If set to
-        a {bf:non-negative number} in [{bf:0}, {bf:1}), it specifies a
-        custom tolerance for the estimator (default {bf:-1}).{p_end}
-{synopt :{opth iter:ationlimit(#)}}Maximum number of iterations allowed in the
-        refinement loop (default {bf:50}).{p_end}
+{synopt :{opth r:(#)}}Number of iterations of the residual-sign refinement
+        of Step 1 (default {bf:1}; no effect, since LPPinv has no model
+        rows).{p_end}
+{synopt :{opth z:(name)}}Diagonal (0/1) projector {bf:Z} on ({bf:x},
+        {bf:s}) for the Bott-Duffin inverse. By default, {bf:Z} = {bf:I},
+        i.e. the Moore-Penrose inverse.{p_end}
+{synopt :{opth rcond:(real)}}Relative cutoff on the singular values of
+        {bf:A}{bf:Z}: {bf:0} {hline 1} the default
+        √(max(rows, columns)·{it:ε}); {bf:-1} {hline 1} the value of
+        {bf:tolerance()}; a number in (0, 1) {hline 1} the cutoff itself
+        (default {bf:0}).{p_end}
+{synopt :{opth tol:erance(real)}}Tolerance of the KKT check of Step 1, of
+        the verification of Step 2 and of the bound check of
+        {bf:replacevalue()}: {bf:-1} {hline 1} the square root of the
+        machine epsilon; a number in (0, 1) {hline 1} the tolerance itself
+        (default {bf:-1}).{p_end}
+{synopt :{opth iter:ationlimit(#)}}Maximum number of active-set passes in
+        Step 1; {bf:0} {hline 1} {bf:50} (default {bf:0}).{p_end}
 
 {syntab:Estimation (second step)}
-{synopt :{opt nofinal}}Suppress the second step, a convex programming problem
-        solved to refine {bf:z-hat}. The resulting solution {bf:z}^* minimizes
-        a weighted L1/L2 norm around {bf:z-hat} subject to {bf:A}{bf:z} =
-        {bf:b}.{p_end}
-{synopt :{opth alpha:(real)}}Regularization parameter (weight) in the final
-        convex program: {bf:α} = {bf:0} - Lasso (L1 norm), {bf:α} = {bf:1} -
-        Tikhonov Regularization/Ridge (L2 norm), or {bf:0} < {bf:α} < {bf:1}
-        - Elastic Net. If {bf:-1}, {bf:α} is chosen, based on an error
-        rule: {bf:α} = min({bf:1.0}, NRMSE_{{bf:α} = {bf:0}} / (NRMSE_{{bf:α}
-        = {bf:0}} + NRMSE_{{bf:α} = {bf:1}} +
-        {bf:tolerance({help real:{it:real}})})). If a
-        {help numlist:{it:numlist}}, with each value in [{bf:0}, {bf:1}], is
-        provided, each candidate is evaluated via a full solve, and the {bf:α}
-        with the smallest NRMSE is selected (default {bf:-1}).{p_end}
-{synopt :{opth cvx:opt(string asis)}}Python keyword arguments passed to the
-        CVXPY solver in {bf:pylppinv}.{p_end}
+{synopt :{opt nofinal}}Skip Step 2, the convex correction, and return
+        {bf:z} = {bf:ẑ}.{p_end}
+{synopt :{opth alpha:(real)}}Weight {it:α} ∈ [0, 1] of the Step 2
+        objective: {bf:0} {hline 1} Lasso (L1); {bf:1} {hline 1} Ridge (L2);
+        in between {hline 1} Elastic Net (default {bf:1}). For {it:α} = 1,
+        the result is the minimum-norm point ({bf:x}, {bf:s}) among the
+        bounded least-squares solutions.{p_end}
+{synopt :{opth solv:er(string)}}Name of the CVXPY solver of Step 2, e.g.
+        {bf:clarabel}, {bf:osqp} or {bf:scs}. By default, OSQP is used for
+        {it:α} = 1 and CLARABEL otherwise, and a failed OSQP solve is
+        retried with CLARABEL; a named solver is not retried.{p_end}
+{synopt :{opth cvx:opt(string asis)}}Python keyword arguments for the
+        CVXPY solver, e.g. {cmd:cvxopt(max_iter=1000)}.{p_end}
 
 {syntab:Other}
-{synopt :{opt miss:ingokay}}Treat Stata missing values {bf:.} and {bf:.a-z} as
-        observations and forward them to {bf:pylppinv} as {cmd:numpy.nan}. For
-        example, when at least two of {bf:bub({help strings:{it:string}})},
-        {bf:beq({help strings:{it:string}})},
-        {bf:aub({help strings:{it:string}})}, and
-        {bf:aeq({help strings:{it:string}})} are sourced from the dataset
-        and do not share the same number of rows.{p_end}
-{synopt :{opth condtol:erance(real)}}Singular-value cutoff for the custom
-        condition number function. If set to a {bf:missing value}, the
-        implementation uses an internal relative cutoff of {bf:1e-14}.{p_end}
+{synopt :{opt miss:ingokay}}Keep the observations with missing values in
+        the variables of {bf:aub()}, {bf:aeq()}, {bf:bub()} and {bf:beq()}
+        and pass these values as {cmd:numpy.nan}. A missing value of
+        {bf:bub()} is {bf:+∞}, so that its row is dropped; any other missing
+        value in a retained row stops {bf:pyclsp} with an error.{p_end}
+{synopt :{opth condtol:erance(real)}}Relative singular-value cutoff of the
+        condition numbers (default {bf:1e-14}; a missing value also gives
+        {bf:1e-14}). It is independent of {bf:rcond()}.{p_end}
 
 {synoptline}
 {p2colreset}{...}
 {p 4 6 2}
 {help varname} and {help varlist} in {bf:bub({help strings:{it:string}})},
 {bf:beq({help strings:{it:string}})},
-{bf:aub({help strings:{it:string}})}, and
+{bf:aub({help strings:{it:string}})} and
 {bf:aeq({help strings:{it:string}})} may not contain time-series operators
-or factor variables and are filtered by {ifin} with missing values being
-excluded by default; see {help tsvarlist} and {help fvvarlist}.{p_end}
+or factor variables. They are filtered by {ifin}, and observations with
+missing values are excluded unless {bf:missingokay} is specified; see
+{help tsvarlist} and {help fvvarlist}.{p_end}
 {p 4 6 2}
-{opt by}, {opt collect}, {opt fp}, {opt rolling}, {opt statsby}, and {cmd:xi}
+{opt by}, {opt collect}, {opt fp}, {opt rolling}, {opt statsby} and {cmd:xi}
 are allowed; see {help prefix}.{p_end}
 {marker weight}{...}
 {p 4 6 2}
@@ -168,69 +163,115 @@ are allowed; see {help prefix}.{p_end}
 See {ul:{bf:Postestimation}} for features available after estimation.{p_end}
 
 {marker description}{...}
-{title:Description} 
+{title:Description}
 
 {pstd}
-{cmd:lppinv} implements the
-{bf:Convex Least Squares Programming (CLSP) estimator}, a modular two-step
-convex optimization framework, capable of addressing ill-posed and
-underdetermined problems. After reformulating a problem in its canonical form,
-{bf:A}{bf:z} = {bf:b} -- where {bf:A}^(r) = [{bf:C}, {bf:S}\
-{bf:M}^(r), {bf:Q}^(r)], {bf:C} - constraints matrix, {bf:S} - sign slack
-matrix, {bf:M}^(r) - model matrix, and {bf:Q}^(r) - zero matrix or reverse-sign
-slack matrix for residuals -- Step 1 yields an iterated (if r > 1) minimum-norm
-least-squares estimate {bf:zhat} = ({bf:A}_Z^†){bf:b} on a constrained subspace
-defined by a symmetric idempotent {bf:Z} (reducing to the Moore-Penrose
-pseudoinverse when {bf:Z} = {bf:I}) -- where ({bf:A}_Z^†)^(r) =
-(({bf:Z}({bf:A}^(r))^{c TT}{bf:A}^(r){bf:Z})^†){bf:Z}({bf:A}^(r))^{c TT} is the
-Bott-Duffin inverse with a left projector {bf:P}_Z^L (reduced to
-({bf:A}^†)^(r) = ((({bf:A}^(r))^{c TT}{bf:A}^(r))^†)({bf:A}^(r))^{c TT} when
-{bf:Z} = {bf:I}). The optional Step 2 corrects {bf:zhat} by solving a convex
-program, which penalizes deviations using a Lasso/Ridge/Elastic Net-inspired
-scheme parameterized by {bf:α} ∈ [{bf:0}, {bf:1}] and yields {bf:z}^*. The
-second step guarantees a unique solution for {bf:α} ∈ ({bf:0}, {bf:1}] and
-coincides with the Minimum-Norm BLUE (MNBLUE) when {bf:α} = {bf:1}.
+{cmd:lppinv} implements Linear Programming via Regularized Least Squares
+(LPPinv), an application of the Convex Least Squares Programming (CLSP)
+estimator (Bolotov 2025) to systems of linear inequality, equality and bound
+constraints. The estimation follows the CLSP 5.0 methodology and is
+performed by the Python modules {bf:pylppinv} and {bf:pyclsp};
+{helpb lppinvl2} is a pure Mata implementation of the special case
+{it:α} = 1.
 
 {pstd}
-{bf:Numerical stability of {bf:A}:}
+LPPinv is intended for underdetermined, ill-posed and infeasible systems. If
+the constraints are feasible within the numerical rank of {bf:A}, it returns
+a feasible point (for {it:α} = 1, the one of minimum norm); if they are
+not, it returns the least-squares compromise between the rows. An objective
+function is not optimized: an LP solver optimizes the objective {bf:c} over
+the feasible set, whereas LPPinv has no {bf:c} and returns a feasible point,
+not an LP-optimal one (see {help lppinv##limitations:Limitations}).
+
+{marker methods}{...}
+{title:Methods}
 
 {pstd}
-For general cases, the conditioning of {bf:A} -- with respect to the problem
-constraints (i.e., rows) in [{bf:C}, {bf:S}] -- is analyzed from the point of
-view of its sensitivity to (a) iterations in Step 1 (using a decomposition
-derived from the inequality kappa({bf:A}) ≤ kappa({bf:B}) kappa([{bf:C},
-{bf:S}]), where {bf:B} is ({bf:A}^(r))^†[{bf:C}, {bf:S}], the variable part of
-{bf:A} in terms of iterations), and (b) dropping a single row in [{bf:C},
-{bf:S}]. To assess the angular alignment of rows in [{bf:C}, {bf:S}] as
-vectors, a cosine-based mean root square alignment (RMSA) is constructed, with
-values close to ±1 indicating near-collinearity and potential ill-conditioning
-and values near 0 implying near-orthogonality and improved numerical stability
-(RMSA can be calculated for both [{bf:C}, {bf:S}] and [{bf:C}, {bf:S}] reduced
-by one row accompanied by changes in conditioning and solutions).
+{bf:Canonical form.} Each inequality row receives a slack variable
+{bf:s} ≥ 0, and the constraints are written as one linear system in the
+canonical form of CLSP:
+
+{p 8 8 2}
+[{bf:A}ᵤ, {bf:I} \ {bf:A}ₑ, {bf:0}]·({bf:x}ᵀ, {bf:s}ᵀ)ᵀ = ({bf:b}ᵤᵀ,
+{bf:b}ₑᵀ)ᵀ,{space 3}{bf:l} ≤ {bf:x} ≤ {bf:u},{space 3}{bf:s} ≥ 0,{p_end}
 
 {pstd}
-{bf:Goodness of fit:}
+where {bf:A}ᵤ{bf:x} ≤ {bf:b}ᵤ are the inequality rows ({cmd:aub()},
+{cmd:bub()}) and {bf:A}ₑ{bf:x} = {bf:b}ₑ the equality rows ({cmd:aeq()},
+{cmd:beq()}). In the notation of {helpb clsp}, this is a general problem with
+{bf:C} = [{bf:A}ᵤ \ {bf:A}ₑ], {bf:S} = [{bf:I} \ {bf:0}] and no model rows
+{bf:M}; {bf:x} is returned in {cmd:e(x)} and {bf:s} in {cmd:e(y)}.
+
+{phang2}{c -} Rows with a missing value ({bf:+∞}) in {cmd:bub()} impose no
+restriction and are dropped with their slacks.{p_end}
+{phang2}{c -} The slacks are non-negative unless {cmd:noslacksign} is
+specified; {bf:x} ≥ 0 by default under {bf:nonneg}.{p_end}
 
 {pstd}
-The CLSP estimator employs goodness-of-fit statistics robust to the (potential)
-underdeterminedness of solved problems: partial R^2 (i.e., the adaptation of
-R^2 to the CLSP structure, where the term "partial" stands for statistics
-related to the subvector {bf:x}^* in {bf:z}^*, corresponding to the columns of
-{bf:C} and {bf:M}, as opposed to {bf:y}^*  in {bf:z}^*, corresponding to the
-columns of {bf:S} and {bf:Q}), normalized RMSE (NRMSE), t-test for the mean of
-the NRMSE -- with the sample generated via bootstrap resampling of residuals
-(quicker) or from repeated reestimations based on randomly generated {bf:b}
-(more precise, Monte Carlo simulation) -- and a diagnostic interval derived
-from the condition number of {bf:A} and the norms of residuals and {bf:b}
-(constructed from the condition number inequality, where the residuals are
-assumed to be the perturbation, and perturbation for each value of {bf:z}^* is
-considered to be uniform).
+{bf:The estimator.} CLSP solves the canonical system in two steps:
+
+{p 8 11 2}
+1. {bf:Step 1} finds the best least-squares fit of the rows: with bounds on
+{bf:x} or signed slacks (the default), a bounded least-squares solution
+{bf:ẑ} ({cmd:e(zhat)}) by bounded-variable least squares (BVLS) on the
+retained system {bf:A}ₖ, i.e. {bf:A}{bf:Z} with the singular values below
+the cutoff {cmd:rcond()} set to zero.{p_end}
+{p 8 11 2}
+2. {bf:Step 2} (unless {cmd:nofinal}) keeps this fit and selects, among all
+points ({bf:x}, {bf:s}) that attain it, the one closest to the unbounded
+pseudoinverse estimate {bf:ẑ}₀ = {bf:A}ₖ⁺{bf:b} ({cmd:e(zhat0)}) in a
+Lasso, Ridge or Elastic Net sense ({it:α}), subject to the bounds:{p_end}
+
+{p 12 12 2}
+{bf:z}* = argmin (1 − {it:α})‖{bf:z} − {bf:ẑ}₀‖₁ + {it:α}‖{bf:z} −
+{bf:ẑ}₀‖₂²{space 3}subject to{space 3}{bf:A}ₖ{bf:z} = {bf:A}ₖ{bf:ẑ},
+{bf:l} ≤ {bf:x} ≤ {bf:u}, {bf:s} ≥ 0.{p_end}
+
+{pstd}
+The properties that matter most in practice:
+
+{phang2}{c -} {bf:Soft rows, exact bounds.} The inequality and equality
+rows are least-squares rows. Feasible constraints are met up to the
+numerical tolerance; infeasible constraints are traded off against each
+other, although an individual row may still be met exactly. An inequality
+row is free on its feasible side and a least-squares row on its infeasible
+side. Only the bounds on {bf:x} and the signs of the slacks are exact; a
+hard-constraint mode is not implemented.{p_end}
+{phang2}{c -} {bf:ρ and residual.} {it:ρ} ({cmd:e(rho)}) is the smallest
+residual of the retained system {bf:A}ₖ under the bounds; {it:ρ} = 0 means
+feasibility within this numerical rank, not that the rows hold exactly.
+{cmd:e(residual)} is the residual of the returned {bf:z} on the original
+rows; it equals {it:ρ} up to solver accuracy unless singular values were
+discarded.{p_end}
+{phang2}{c -} {bf:α.} All values of {it:α} attain the same {it:ρ} and only
+select among the equally well-fitting points; the default {it:α} = 1
+(Ridge) gives the minimum-norm point, i.e. the smallest
+‖{bf:x}‖₂² + ‖{bf:s}‖₂², for {bf:Z} = {bf:I}.{p_end}
+{phang2}{c -} {bf:Working set.} {cmd:e(n_fixed)} counts the components of
+{bf:z} in the final working set of Step 1, not the components at a bound:
+with {bf:A}ₑ = {bf:I}₂, {bf:b}ₑ = (2, 1)ᵀ and bounds (0, 2), the fit is
+{bf:x} = (2, 1)ᵀ with no component fixed, although {it:x}₁ is at its upper
+bound.{p_end}
+{phang2}{c -} {bf:Defaults.} {cmd:rcond(0)} is the cutoff
+√(max(rows, columns)·{it:ε}); the condition numbers use
+{cmd:condtolerance()}, not {cmd:rcond()}.{p_end}
+
+{pstd}
+{bf:After the fit.} Unless {cmd:keepestimates} is specified, every element of
+{cmd:e(x)} outside its bounds by more than {cmd:tolerance()} is replaced by
+{cmd:replacevalue()} (a safeguard, since the bounds are enforced exactly).
+
+{pstd}
+The solvers, the verification of Step 2, the fallbacks and the diagnostics
+(condition numbers, RMSA, NRMSE, t-tests and sensitivity bands) are those of
+{helpb clsp}; see {help clsp##methods:Methods} in {helpb clsp}.
 
 {marker postestimation}{...}
 {title:Postestimation}
 
 {pstd}
-For total RMSA and sensitivity of [{bf:C}, {bf:S}] to dropping one row:
+Row-deletion correlogram: the total RMSA of the constraint rows and the
+effect of deleting each of them:
 {break}
 {cmdab:. lppinv estat corr}
 [{cmd:,} {it:options}]
@@ -239,30 +280,28 @@ For total RMSA and sensitivity of [{bf:C}, {bf:S}] to dropping one row:
 {synopthdr}
 {synoptline}
 
-{synopt :{opt reset:}}Force recomputation of all diagnostic values instead of
-        replaying previously stored results.{p_end}
-{synopt :{opth thresh:old(real)}}If positive, limits the output to constraints
-        with {bf:e(rmsa_i)} ≥ {bf:threshold({help real:{it:real}})}.{p_end}
-{synopt :{opt bar}}Display a vertical bar chart for {bf:e(rmsa_i)} or for the
-        stored result named in {bf:matrix({help strings:{it:string}})}. If the
-        stored result is a matrix, a panel of bar charts is produced, with the
-        number of columns controlled by {bf:ncols({help #:{it:#}})}. Mutually
-        exclusive with {bf:hbar}.{p_end}
-{synopt :{opt hbar}}Display a horizontal bar chart for {bf:e(rmsa_i)} or for
-        the stored result named in {bf:matrix({help strings:{it:string}})}. If
-        the stored result is a matrix, a panel of horizontal bar charts is
-        produced, with the number of columns controlled by
-        {bf:ncols({help #:{it:#}})}. Mutually exclusive with {bf:bar}.{p_end}
-{synopt :{opth mat:rix(string)}}Stored result in e() to graph
-        (default {bf:rmsa_i}). Requires {bf:bar} or {bf:hbar}.{p_end}
-{synopt :{opth ncol:s(#)}}Number of columns in the graph panel when plotting
-        a matrix (default {bf:1}). Requires {bf:bar} or {bf:hbar}.{p_end}
+{synopt :{opt reset:}}Recompute the diagnostics instead of replaying the
+        stored results.{p_end}
+{synopt :{opth thresh:old(real)}}If positive, limit the output to the
+        constraint rows with {bf:e(rmsa_i)} ≥
+        {bf:threshold({help real:{it:real}})}.{p_end}
+{synopt :{opt bar}}Display a vertical bar chart of {bf:e(rmsa_i)} or of the
+        stored result named in {bf:matrix({help strings:{it:string}})}. For
+        a matrix, a panel of bar charts is produced, with the number of
+        columns set by {bf:ncols({help #:{it:#}})}. Mutually exclusive with
+        {bf:hbar}.{p_end}
+{synopt :{opt hbar}}Display a horizontal bar chart, as {bf:bar}. Mutually
+        exclusive with {bf:bar}.{p_end}
+{synopt :{opth mat:rix(string)}}Stored result in e() to graph (default
+        {bf:rmsa_i}). Requires {bf:bar} or {bf:hbar}.{p_end}
+{synopt :{opth ncol:s(#)}}Number of columns of the graph panel for a
+        matrix (default {bf:1}). Requires {bf:bar} or {bf:hbar}.{p_end}
 
 {synoptline}
 {p2colreset}{...}
 
 {pstd}
-For the bootstrap/Monte Carlo t-test for the mean of NRMSE:
+Bootstrap or Monte Carlo t-test for the mean of the NRMSE:
 {break}
 {cmdab:. lppinv estat ttest}
 [{cmd:,} {it:options}]
@@ -271,45 +310,52 @@ For the bootstrap/Monte Carlo t-test for the mean of NRMSE:
 {synopthdr}
 {synoptline}
 
-{synopt :{opt reset:}}Force a new generation of the t-test sample instead of
-        replaying previously stored results.{p_end}
-{synopt :{opth sample:size(#)}}Size of the Monte Carlo simulated sample under
-        H0 (default {bf:50}).{p_end}
-{synopt :{opth seed:(#)}}Optional random seed to override the default
-        (default {bf:123456789}).{p_end}
-{synopt :{opth dist:ribution(string)}}Distribution for generating synthetic
-        {bf:b} vectors. One of: {bf:normal}, {bf:uniform}, or {bf:laplace}
-        (default {bf:normal}). Requires {bf:simulate}.{p_end}
-{synopt :{opt part:ial}}Run the t-test on the partial NRMSE: during
-        simulation, the entries in {bf:C} are preserved and the entries in
-        {bf:M} are simulated.{p_end}
-{synopt :{opt sim:ulate}}Perform a parametric Monte Carlo simulation by
-        generating synthetic right-hand side vectors {bf:b}. Otherwise, execute
-        a nonparametric bootstrap procedure on residuals without
-        re-estimation.{p_end}
-{synopt:{opth l:evel(#)}}Set confidence level (default {bf:95}){p_end}
+{synopt :{opt reset:}}Draw a new sample instead of replaying the stored
+        results.{p_end}
+{synopt :{opth sample:size(#)}}Size of the sample of NRMSE values under
+        H₀ (default {bf:50}).{p_end}
+{synopt :{opth seed:(#)}}Random seed (default {cmd:e(seed)}, initially
+        {bf:123456789}).{p_end}
+{synopt :{opth dist:ribution(string)}}Distribution of the simulated
+        {bf:b}: {bf:normal} (standard), {bf:uniform} (on [−1, 1)) or
+        {bf:laplace} (scale 1) (default {bf:normal}). Requires
+        {bf:simulate}.{p_end}
+{synopt :{opt part:ial}}Test the partial NRMSE: in the simulation, the
+        entries of {bf:b}_C are kept and those of {bf:b}_M are
+        simulated.{p_end}
+{synopt :{opt sim:ulate}}Monte Carlo test: refit the model with simulated
+        right-hand sides {bf:b}. Otherwise, the fitted residuals are
+        resampled (bootstrap) without re-estimation.{p_end}
+{synopt:{opth l:evel(#)}}Confidence level (default {bf:95}).{p_end}
 
 {synoptline}
 {p2colreset}{...}
+
+{pstd}
+The results of the test are those of {helpb ttesti} and are stored in
+{cmd:r()}.
 
 {marker remarks}{...}
 {title:Remarks}
 
 {pstd}
-{cmd:lppinv} requires an executable of a Python 3 installation
-(Python 3.10 or higher) set with the help of {cmd:python set exec} command!
-{break}For Python users, there is a standalone Python implementation {browse "https://pypi.org/project/pylppinv/"} with the same functionality.
-{break}Likewise, for R users, there is an R equivalent {browse "https://cran.r-project.org/web/packages/rlppinv/"}.
-{break}For a pure Stata alternative, with reduced second step functionality,
-consult {helpb lppinvl2}.
+{cmd:lppinv} requires a Python 3 installation (Python 3.11 or later) set
+with {cmd:python set exec}; see {helpb python}. A pure Stata alternative,
+which solves Step 2 for {it:α} = 1 without a convex-programming solver, is
+{helpb lppinvl2}.
 
 {pstd}
-For detailed information on {cmd:python set exec}, consult {helpb python}.
+For reproducibility across platforms, all CLSP implementations compute the
+condition numbers from the singular values above the relative cutoff
+{cmd:condtolerance()}·{it:σ}ₘₐₓ.
 
 {pstd}
-To ensure cross-platform reproducibility, all CLSP implementations use a
-{bf:modified condition number function} based on singular values, with a
-relative cutoff equal to {bf:condtolerance * the largest singular value}.
+The same estimator is available in Python
+({browse "https://pypi.org/project/pylppinv/":pylppinv}), R
+({browse "https://cran.r-project.org/package=rlppinv":rlppinv}), Julia
+({browse "https://github.com/econcz/LPPinv.jl":LPPinv.jl}, a port of rlppinv)
+and MATLAB ({browse "https://github.com/econcz/mlppinv":mlppinv}); their
+READMEs contain the same examples with their output.
 
 {marker examples}{...}
 {title:Examples}
@@ -329,120 +375,356 @@ relative cutoff equal to {bf:condtolerance * the largest singular value}.
         {cmd:. mata: st_matrix("b_ub", b_ub)}
         {cmd:. mata: b_eq = rnormal(25,   1, 0, 1)}
         {cmd:. mata: st_matrix("b_eq", b_eq)}
-        {cmd:. quiet lppinv free, aub(A_ub) aeq(A_eq) bub(b_ub) beq(b_eq) r(1) alpha(1.0)}
+        {cmd:. quiet lppinv free, aub(A_ub) aeq(A_eq) bub(b_ub) beq(b_eq) }{...}
+{cmd:r(1) alpha(1.0)}
 
         * results
         {cmd:. display "x hat (x_M hat):"}
         {cmd:. matlist e(x), format(%9.4f)}
         {cmd:. estat ttest, samplesize(30) seed(`seed') distribution(normal)}
 
+        * LPPinv vs. an LP solver: maximize x1 + 2 x2 subject to x1 + x2 <= 4,
+        * x1 - x2 <= 1, x1 + 3 x2 <= 9, x >= 0 (the LP optimum is the vertex
+        * x = (1.5, 2.5) with c'x = -6.5)
+        {cmd:. clear}
+        {cmd:. matrix A_ub = (1, 1 \ 1, -1 \ 1, 3)}
+        {cmd:. matrix b_ub = (4 \ 1 \ 9)}
+        {cmd:. matrix c    = (-1, -2)}
+        {cmd:. quiet lppinv nonneg, aub(A_ub) bub(b_ub)}
+        {cmd:. matlist e(x)', format(%9.4f)}
+        {cmd:. matrix cx   = c * e(x)}
+        {cmd:. display "c'x = " %6.4f el(cx, 1, 1)}
+        {cmd:. matlist e(y)', format(%9.4f)}
+        {cmd:. display "rho = " %8.1e e(rho) ", final: " e(final_status)}
+
+        * Infeasible constraints: x1 + x2 <= 1 and x1 + x2 = 3, x >= 0
+        {cmd:. matrix A_ub = (1, 1)}
+        {cmd:. matrix b_ub = (1)}
+        {cmd:. matrix A_eq = (1, 1)}
+        {cmd:. matrix b_eq = (3)}
+        {cmd:. quiet lppinv nonneg, aub(A_ub) bub(b_ub) aeq(A_eq) beq(b_eq)}
+        {cmd:. matlist e(x)', format(%9.4f)}
+        {cmd:. display "rho = " %6.4f e(rho) ", residual = " %6.4f }{...}
+{cmd:e(residual) ", kappaA = " %6.1f e(kappaA)}
+        {cmd:. matrix A_eq = 1000 * (1, 1)}
+        {cmd:. matrix b_eq = (3000)}
+        {cmd:. quiet lppinv nonneg, aub(A_ub) bub(b_ub) aeq(A_eq) beq(b_eq)}
+        {cmd:. matlist e(x)', format(%9.4f)}
+        {cmd:. display "rho = " %6.4f e(rho) ", residual = " %6.4f }{...}
+{cmd:e(residual) ", kappaA = " %6.1f e(kappaA)}
+
+        * Bounds and slack signs: x1 + x2 + x3 <= 2, x1 - x3 = 0.5, x2 = 2.5
+        {cmd:. matrix A_ub = (1, 1, 1)}
+        {cmd:. matrix b_ub = (2)}
+        {cmd:. matrix A_eq = (1, 0, -1 \ 0, 1, 0)}
+        {cmd:. matrix b_eq = (0.5 \ 2.5)}
+        {cmd:. quiet lppinv nonneg, aub(A_ub) bub(b_ub) aeq(A_eq) beq(b_eq)}
+        {cmd:. matlist (e(x)', e(y)'), format(%9.4f)}
+        {cmd:. display "rho = " %6.4f e(rho)}
+        {cmd:. quiet lppinv nonneg, aub(A_ub) bub(b_ub) aeq(A_eq) }{...}
+{cmd:beq(b_eq) lower(0 0 0.25) upper(. 2 0.25)}
+        {cmd:. matlist (e(x)', e(y)'), format(%9.4f)}
+        {cmd:. display "rho = " %6.4f e(rho)}
+        {cmd:. quiet lppinv nonneg, aub(A_ub) bub(b_ub) aeq(A_eq) }{...}
+{cmd:beq(b_eq) noslacksign}
+        {cmd:. matlist (e(x)', e(y)'), format(%9.4f)}
+        {cmd:. display "rho = " %6.4f e(rho)}
+        {cmd:. quiet lppinv free, aub(A_ub) bub(b_ub) aeq(A_eq) beq(b_eq)}
+        {cmd:. matlist (e(x)', e(y)'), format(%9.4f)}
+        {cmd:. display "rho = " %6.4f e(rho)}
+
+        * Step 2 and alpha: x = vec(X') (row by row), X 3 x 3 with row sums
+        * (1, 10, 10) and column sums (1, 10, 11) (21 vs 22) and trace(X) <= 5
+        {cmd:. mata: st_matrix("A_eq", (I(3) # J(1, 3, 1)) \ (J(1, 3, 1) }{...}
+{cmd:# I(3)))}
+        {cmd:. matrix b_eq = (1 \ 10 \ 10 \ 1 \ 10 \ 11)}
+        {cmd:. matrix A_ub = (1, 0, 0, 0, 1, 0, 0, 0, 1)}
+        {cmd:. matrix b_ub = (5)}
+        {cmd:. foreach a in 0 0.5 1 {c -(}}
+        {cmd:.     quiet lppinv nonneg, aub(A_ub) bub(b_ub) aeq(A_eq) }{...}
+{cmd:beq(b_eq) alpha(`a')}
+        {cmd:.     display "alpha = `a': rho = " %6.4f e(rho) ", solver = }{...}
+{cmd:" e(solver) ", final = " e(final_status)}
+        {cmd:.     mata: rowshape(st_matrix("e(x)")', 3)}
+        {cmd:. {c )-}}
+
+        * Reading the results: status, Step 1 vs Step 2 and a bootstrap t-test
+        {cmd:. clear}
+        {cmd:. set seed 123456789}
+        {cmd:. mata: A_ub = abs(rnormal(10, 40, 0, 1)); st_matrix("A_ub", A_ub)}
+        {cmd:. mata: b_ub = runiform(10, 1) :+ 1; b_ub[1] = -1; }{...}
+{cmd:st_matrix("b_ub", b_ub)}
+        {cmd:. mata: A_eq = rnormal(5, 40, 0, 1); st_matrix("A_eq", A_eq)}
+        {cmd:. mata: st_matrix("b_eq", A_eq * runiform(40, 1))}
+        {cmd:. quiet lppinv nonneg, aub(A_ub) bub(b_ub) aeq(A_eq) beq(b_eq)}
+        {cmd:. display "step1: " e(step1) ", final: " e(final_status) ", }{...}
+{cmd:solver: " e(solver) ", polish: " e(polish)}
+        {cmd:. display "rho = " %9.6f e(rho) ", residual = " %9.6f e(residual)}
+        {cmd:. mata: printf("||zhat|| = %9.6f, ||z|| = %9.6f\n", }{...}
+{cmd:norm(st_matrix("e(zhat)")), norm(st_matrix("e(z)")))}
+        {cmd:. mata: printf("violation of the first row: %9.6f\n", }{...}
+{cmd:st_matrix("A_ub")[1, .] * st_matrix("e(x)") - st_matrix("b_ub")[1])}
+        {cmd:. lppinv}
+        {cmd:. estat ttest, samplesize(30) seed(123456789)}
+
 {marker results}{...}
 {title:Stored results}
 
 {pstd}
 {cmd:lppinv} stores the following in {cmd:e()}:
-{break}(developers may be interested in {cmd:. ereturn list, all})
 
 {synoptset 23 tabbed}{...}
 {p2col 5 23 26 2: Scalars}{p_end}
-{synopt:{cmd:e(N)}}number of observations{p_end}
-{synopt:{cmd:e(r)}}number of refinement iterations performed in the first step
-       {p_end}
-{synopt:{cmd:e(rcond)}}regularization parameter for the Moore-Penrose and
-Bott-Duffin inverses{p_end}
-{synopt:{cmd:e(tolerance)}}convergence tolerance for NRMSE change between
-       refinement iterations{p_end}
-{synopt:{cmd:e(alpha)}}regularization parameter (weight) in the final convex
-       program{p_end}
-{synopt:{cmd:e(kappaC)}}spectral kappa() for [{bf:C}, {bf:S}]{p_end}
-{synopt:{cmd:e(kappaB)}}spectral kappa() for {bf:B} = {bf:A}[{bf:C},
-       {bf:S}]^†{p_end}
-{synopt:{cmd:e(kappaA)}}spectral κ() for {bf:A}{p_end}
-{synopt:{cmd:e(r2_partial)}}R^2 for {bf:M} in {bf:A}{p_end}
-{synopt:{cmd:e(nrmse)}}root mean square error calculated from {bf:A} and
-       normalized by standard deviation (NRMSE){p_end}
-{synopt:{cmd:e(nrmse_partial)}}root mean square error calculated from {bf:M} in
-       {bf:A} and normalized by standard deviation (NRMSE){p_end}
+{synopt:{cmd:e(N)}}number of observations in {cmd:e(sample)}{p_end}
+{synopt:{cmd:e(r)}}number of refinement iterations performed in Step 1{p_end}
+{synopt:{cmd:e(rcond)}}relative cutoff on the singular values ({bf:0}
+       {hline 1} the default cutoff, {bf:-1} {hline 1} the
+       tolerance){p_end}
+{synopt:{cmd:e(tolerance)}}tolerance of the estimator{p_end}
+{synopt:{cmd:e(alpha)}}weight {it:α} of the Step 2 objective{p_end}
+{synopt:{cmd:e(rank)}}effective rank of {bf:A}{bf:Z}, i.e. the rank of
+       {bf:A}ₖ{p_end}
+{synopt:{cmd:e(rho)}}{it:ρ} = ‖{bf:b} − {bf:w}*‖₂, the smallest residual
+       norm of the retained system {bf:A}ₖ under the bounds (missing with
+       {bf:nofinal}){p_end}
+{synopt:{cmd:e(residual)}}residual norm ‖{bf:b} − {bf:A}{bf:z}‖₂ on the
+       original rows; it equals {it:ρ} up to solver accuracy unless singular
+       values were discarded{p_end}
+{synopt:{cmd:e(kappaC)}}condition number of [{bf:C}, {bf:S}, {bf:0}]{p_end}
+{synopt:{cmd:e(kappaB)}}condition number of {bf:A}[{bf:C}, {bf:S},
+       {bf:0}]⁺{p_end}
+{synopt:{cmd:e(kappaA)}}condition number of {bf:A}{p_end}
+{synopt:{cmd:e(rmsa)}}total RMSA of the constraint rows (after
+       {cmd:estat corr}){p_end}
+{synopt:{cmd:e(r2_partial)}}R² of the model rows {bf:M} (missing: LPPinv
+       has no model rows){p_end}
+{synopt:{cmd:e(nrmse)}}NRMSE of all rows of {bf:A}{p_end}
+{synopt:{cmd:e(nrmse_partial)}}NRMSE of the model rows {bf:M} (missing:
+       LPPinv has no model rows){p_end}
+{synopt:{cmd:e(slack_sign)}}{bf:1} if the slacks of the inequality rows
+       are non-negative, {bf:0} otherwise{p_end}
+{synopt:{cmd:e(scale)}}{bf:1} if the columns of {bf:A}{bf:Z} are
+       equilibrated, {bf:0} otherwise{p_end}
+{synopt:{cmd:e(n_fixed)}}number of components of {bf:z} in the final
+       working set of Step 1, i.e. fixed at a bound; it is not the number
+       of binding bounds, since a free component can also end at a
+       bound{p_end}
+{synopt:{cmd:e(kkt_error)}}largest KKT violation of Step 1 (without
+       bounds, of {bf:ẑ}₀, unweighted){p_end}
+{synopt:{cmd:e(bound_error)}}largest bound violation of {bf:z}{p_end}
+{synopt:{cmd:e(eq_error)}}equality error ‖{bf:A}ₖ{bf:z} − {bf:w}*‖₂ of
+       Step 2 (missing with {bf:nofinal}){p_end}
 
 {p2col 5 23 26 2: Macros}{p_end}
 {synopt:{cmd:e(cmdline)}}command as typed{p_end}
 {synopt:{cmd:e(cmd)}}{cmd:lppinv}{p_end}
 {synopt:{cmd:e(estat_cmd)}}program used to implement {cmd:estat}{p_end}
-{synopt:{cmd:e(title)}}estimator title{p_end}
-{synopt:{cmd:e(final)}}presence of the second step in estimation, {bf:True} or
-       {bf:False}{p_end}
-{synopt:{cmd:e(seed)}}random seed in the Monte Carlo-based t-test{p_end}
-{synopt:{cmd:e(distribution)}}distribution for generating simulated {bf:b}
-            vectors in the Monte Carlo-based t-test{p_end}
+{synopt:{cmd:e(title)}}title of the estimation{p_end}
+{synopt:{cmd:e(final)}}{bf:True} if Step 2 was requested, {bf:False}
+       otherwise{p_end}
+{synopt:{cmd:e(step1)}}status of Step 1: {bf:converged},
+       {bf:bvls fallback} or {bf:not converged: }{it:reason}{p_end}
+{synopt:{cmd:e(rho_source)}}source of {bf:w}*: {bf:pinv}, {bf:bvls} or
+       {bf:skipped} (with {bf:nofinal}){p_end}
+{synopt:{cmd:e(final_status)}}status of Step 2: {bf:optimal},
+       {bf:optimal_inaccurate}, {bf:skipped} or
+       {bf:fallback: }{it:reason}{p_end}
+{synopt:{cmd:e(solver)}}solver of Step 2, e.g. {bf:OSQP}, {bf:CLARABEL} or
+       {bf:none (anchor feasible)}{p_end}
+{synopt:{cmd:e(retry)}}reason of a retry with CLARABEL, or
+       {bf:None}{p_end}
+{synopt:{cmd:e(polish)}}outcome of the polish of the {it:α} = 1 solution
+       on its active set: {bf:True}, {bf:False} or {bf:None}{p_end}
+{synopt:{cmd:e(seed)}}random seed of {cmd:estat ttest}{p_end}
+{synopt:{cmd:e(distribution)}}distribution of the simulated {bf:b} in
+       {cmd:estat ttest, simulate}{p_end}
 
 {p2col 5 23 26 2: Matrices}{p_end}
-{synopt:{cmd:e(zhat)}}vector of the first-step estimate{p_end}
-{synopt:{cmd:e(z)}}vector of the final solution. If the second step is
-       disabled, it equals {bf:zhat}{p_end}
-{synopt:{cmd:e(x)}}vector containing the variable component of {bf:z}{p_end}
-{synopt:{cmd:e(y)}}vector containing the slack component of {bf:z}{p_end}
-{synopt:{cmd:e(z_lower)}}lower bound of the diagnostic interval (confidence
-       band) based on kappa({bf:A}) for {bf:z}{p_end}
-{synopt:{cmd:e(z_upper)}}upper bound of the diagnostic interval (confidence
-       band) based on kappa({bf:A}) for {bf:z}{p_end}
-{synopt:{cmd:e(x_lower)}}lower bound of the diagnostic interval (confidence
-       band) based on kappa({bf:A}) for {bf:x}{p_end}
-{synopt:{cmd:e(x_upper)}}upper bound of the diagnostic interval (confidence
-       band) based on kappa({bf:A}) for {bf:x}{p_end}
-{synopt:{cmd:e(y_lower)}}lower bound of the diagnostic interval (confidence
-       band) based on kappa({bf:A}) for {bf:y}{p_end}
-{synopt:{cmd:e(y_upper)}}upper bound of the diagnostic interval (confidence
-       band) based on kappa({bf:A}) for {bf:y}{p_end}
+{synopt:{cmd:e(zhat0)}}unbounded Step 1 estimate {bf:ẑ}₀ =
+       {bf:A}ₖ⁺{bf:b}, the anchor of Step 2{p_end}
+{synopt:{cmd:e(zhat)}}Step 1 estimate {bf:ẑ}{p_end}
+{synopt:{cmd:e(z)}}final solution {bf:z}; equals {bf:ẑ} if Step 2 is
+       skipped or falls back{p_end}
+{synopt:{cmd:e(x)}}variable component {bf:x} of {bf:z} (after
+       {cmd:replacevalue()}){p_end}
+{synopt:{cmd:e(y)}}slacks {bf:s} of the inequality rows{p_end}
+{synopt:{cmd:e(x_lb)}}lower bounds on {bf:x} (missing if
+       unbounded){p_end}
+{synopt:{cmd:e(x_ub)}}upper bounds on {bf:x} (missing if
+       unbounded){p_end}
+{synopt:{cmd:e(z_lower)}}lower sensitivity band of {bf:z}, based on
+       {it:κ}({bf:A}){p_end}
+{synopt:{cmd:e(z_upper)}}upper sensitivity band of {bf:z}, based on
+       {it:κ}({bf:A}){p_end}
+{synopt:{cmd:e(x_lower)}}lower sensitivity band of {bf:x}{p_end}
+{synopt:{cmd:e(x_upper)}}upper sensitivity band of {bf:x}{p_end}
+{synopt:{cmd:e(y_lower)}}lower sensitivity band of {bf:y}{p_end}
+{synopt:{cmd:e(y_upper)}}upper sensitivity band of {bf:y}{p_end}
 
 {p2col 5 23 26 2: Functions}{p_end}
 {synopt:{cmd:e(sample)}}marks estimation sample{p_end}
 {p2colreset}{...}
 
 {pstd}
-In addition to the above, the following is stored in {cmd:r()}:
+Hidden results, listed by {cmd:ereturn list, all}, hold the internal state:
+{cmd:e(iteration_limit)}, {cmd:e(r_max)}, {cmd:e(tol_v)},
+{cmd:e(rmsa_failures)} and {cmd:e(nrmse_ttest_failures)}; the matrices
+{cmd:e(A)}, {cmd:e(rhs)}, {cmd:e(Z)}, {cmd:e(C_idx)}, {cmd:e(sv_discarded)},
+{cmd:e(rmsa_i)}, {cmd:e(rmsa_d*)} and {cmd:e(nrmse_ttest)}; the fitted
+model {cmd:e(clsp)}, from which {cmd:estat} reproduces the fit.
+
+{pstd}
+In addition, the following is stored in {cmd:r()}:
 
 {synoptset 23 tabbed}{...}
+{p2col 5 23 26 2: Macros}{p_end}
+{synopt:{cmd:r(inverse)}}type of the generalized inverse
+       ({bf:Moore-Penrose} or {bf:Bott-Duffin}){p_end}
+{synopt:{cmd:r(x_bounds)}}bounds on {bf:x} as displayed in the
+       summary{p_end}
+
 {p2col 5 23 26 2: Matrices}{p_end}
-{synopt:{cmd:r(rmsa_i)}}summary statistics for RMSA after dropping one row in
-       [{bf:C}, {bf:S}] ({bf:i} indicates each row){p_end}
-{synopt:{cmd:r(rmsa_dkappaC)}}summary statistics for changes in {bf:e(kappaC)}
-       after dropping one row in [{bf:C}, {bf:S}]{p_end}
-{synopt:{cmd:r(rmsa_dkappaB)}}summary statistics for changes in {bf:e(kappaB)}
-       after dropping one row in [{bf:C}, {bf:S}]{p_end}
-{synopt:{cmd:r(rmsa_dkappaA)}}summary statistics for changes in {bf:e(kappaA)}
-       after dropping one row in [{bf:C}, {bf:S}]{p_end}
-{synopt:{cmd:r(rmsa_dnrmse)}}summary statistics for changes in {bf:e(nrmse)}
-       after dropping one row in [{bf:C}, {bf:S}]{p_end}
-{synopt:{cmd:r(rmsa_dzhat)}}summary statistics for changes in {bf:e(zhat)}
-       (L2 norm) after dropping one row in [{bf:C}, {bf:S}]{p_end}
-{synopt:{cmd:r(rmsa_dz)}}summary statistics for changes in {bf:e(z)}
-       (L2 norm) after dropping one row in [{bf:C}, {bf:S}]{p_end}
-{synopt:{cmd:r(rmsa_dx)}}summary statistics for changes in {bf:e(x)}
-       (L2 norm) after dropping one row in [{bf:C}, {bf:S}]{p_end}
-{synopt:{cmd:r(z_lower)}}summary statistics for the lower bound of the
-       diagnostic interval (confidence band) based on kappa({bf:A}) for
-       {bf:z}{p_end}
-{synopt:{cmd:r(z_upper)}}summary statistics for the upper bound of the
-       diagnostic interval (confidence band) based on kappa({bf:A}) for
-       {bf:z}{p_end}
-{synopt:{cmd:r(x_lower)}}summary statistics for the lower bound of the
-       diagnostic interval (confidence band) based on kappa({bf:A}) for
-       {bf:x}{p_end}
-{synopt:{cmd:r(x_upper)}}summary statistics for the upper bound of the
-       diagnostic interval (confidence band) based on kappa({bf:A}) for
-       {bf:x}{p_end}
-{synopt:{cmd:r(y_lower)}}summary statistics for the lower bound of the
-       diagnostic interval (confidence band) based on kappa({bf:A}) for
-       {bf:y}{p_end}
-{synopt:{cmd:r(y_upper)}}summary statistics for the upper bound of the
-       diagnostic interval (confidence band) based on kappa({bf:A}) for
-       {bf:y}{p_end}
+{synopt:{cmd:r(rmsa_i)}}summary statistics (min, max, mean, sd) of the
+       RMSAᵢ after deleting each constraint row{p_end}
+{synopt:{cmd:r(rmsa_dkappaC)}}summary statistics of the changes of
+       {cmd:e(kappaC)} after deleting each constraint row{p_end}
+{synopt:{cmd:r(rmsa_dkappaB)}}summary statistics of the changes of
+       {cmd:e(kappaB)} after deleting each constraint row{p_end}
+{synopt:{cmd:r(rmsa_dkappaA)}}summary statistics of the changes of
+       {cmd:e(kappaA)} after deleting each constraint row{p_end}
+{synopt:{cmd:r(rmsa_dnrmse)}}summary statistics of the changes of
+       {cmd:e(nrmse)} after deleting each constraint row{p_end}
+{synopt:{cmd:r(rmsa_dzhat)}}summary statistics of the changes of
+       {cmd:e(zhat)} (L2 norm) after deleting each constraint row{p_end}
+{synopt:{cmd:r(rmsa_dz)}}summary statistics of the changes of {cmd:e(z)}
+       (L2 norm) after deleting each constraint row{p_end}
+{synopt:{cmd:r(rmsa_dx)}}summary statistics of the changes of {cmd:e(x)}
+       (L2 norm) after deleting each constraint row{p_end}
+{synopt:{cmd:r(z_lower)}}summary statistics of the lower sensitivity band
+       of {bf:z}{p_end}
+{synopt:{cmd:r(z_upper)}}summary statistics of the upper sensitivity band
+       of {bf:z}{p_end}
+{synopt:{cmd:r(x_lower)}}summary statistics of the lower sensitivity band
+       of {bf:x}{p_end}
+{synopt:{cmd:r(x_upper)}}summary statistics of the upper sensitivity band
+       of {bf:x}{p_end}
+{synopt:{cmd:r(y_lower)}}summary statistics of the lower sensitivity band
+       of {bf:y}{p_end}
+{synopt:{cmd:r(y_upper)}}summary statistics of the upper sensitivity band
+       of {bf:y}{p_end}
 {p2colreset}{...}
 
 {pstd}
-Note that results stored in r() are updated when the command is replayed and
-will be replaced when any r-class command is run after the estimation command,
-including {cmd:estat corr} and {cmd:estat ttest}.
+The results in {cmd:r()} are updated when the command is replayed and are
+replaced by any later r-class command, including {cmd:estat corr} and
+{cmd:estat ttest}.
+
+{marker warnings}{...}
+{title:Warnings and troubleshooting}
+
+{pstd}
+{cmd:lppinv} displays the warnings of {bf:pylppinv} and {bf:pyclsp} (Python
+{it:RuntimeWarning}s) as notes ({cmd:note: ...}) and their input errors as
+error messages. The estimates are still returned after a note. The outcome
+is recorded in {cmd:e(step1)} (Step 1: {it:converged}, {it:bvls fallback}
+or {it:not converged: <reason>}) and {cmd:e(final_status)} (Step 2:
+{it:optimal}, {it:optimal_inaccurate}, {it:fallback: <reason>} or
+{it:skipped}), together with the achieved errors {cmd:e(kkt_error)},
+{cmd:e(bound_error)} and {cmd:e(eq_error)}.
+
+{pstd}
+A fit is usable as intended if {cmd:e(step1)} is {it:converged} or
+{it:bvls fallback} and {cmd:e(final_status)} does not start with
+{it:fallback}.
+
+{pstd}
+{cmd:lppinv} issues no notes of its own: they come from {bf:pyclsp}, i.e.
+from a bounded first step that did not converge or from a second step that
+fell back to {cmd:e(zhat)}. See
+{help clsp##warnings:Warnings and troubleshooting} in {helpb clsp} for their
+meaning and remedies, e.g. {cmd:scale} for columns of very different
+magnitude, another {cmd:solver()}, a larger {cmd:iterationlimit()} or a
+larger {cmd:rcond()}.
+
+{marker limitations}{...}
+{title:Limitations}
+
+{phang}{c -} {bf:The objective is not optimized.} An LP solver optimizes the
+objective {bf:c} over the feasible set; LPPinv has no objective. For
+feasible constraints, it returns the minimum-norm feasible point
+({it:α} = 1) or the feasible point closest to the unbounded estimate
+{cmd:e(zhat0)} in the L1/L2 sense ({it:α} < 1), not an optimal vertex of a
+linear program. For the optimum of a linear program, use an LP
+solver.{p_end}
+{phang}{c -} {bf:Soft constraint rows.} The inequality and equality rows are
+least-squares rows: for infeasible constraints, they are traded off against
+each other and are in general not met exactly, although an individual row
+may still be met exactly. A hard-constraint mode is not implemented. Only
+the bounds on {bf:x} and the signs of the slacks are enforced exactly. A
+large row weight approximates a hard row at the cost of a larger
+{it:κ}({bf:A}).{p_end}
+{phang}{c -} {bf:The norm includes the slacks.} The minimum-norm selection
+of Step 2 ({it:α} = 1) minimizes ‖{bf:x}‖₂² + ‖{bf:s}‖₂², not ‖{bf:x}‖₂²
+alone, so that the result depends on how the inequality rows are scaled
+(with {cmd:scale}, the selection is made in the scaled variables).{p_end}
+{phang}{c -} {bf:Numerical range.} All steps use {bf:A}ₖ, so that a
+singular value below the cutoff {cmd:rcond()} is treated as an exact zero,
+and {it:ρ} is the smallest residual only within the numerical range of
+{bf:A}. A feasible but ill-conditioned system can thus be returned with
+{it:ρ} > 0.{p_end}
+{phang}{c -} {bf:Accuracy of Step 2.} The second step is verified to the
+tolerance √{cmd:tolerance()} relative to the scale of the unknowns
+(feasibility, not optimality); values near an active bound may differ from
+the exact minimizer of Step 2 by a small multiple of the solver
+tolerance.{p_end}
+{phang}{c -} {bf:No model rows.} LPPinv has no model rows, so that
+{cmd:r()} > 1, the partial NRMSE and R² and {cmd:estat ttest, partial} have
+no effect or are not informative.{p_end}
+{phang}{c -} {bf:Dense linear algebra.} All matrices are dense, and every
+solve computes a singular value decomposition of the canonical matrix and
+passes it to CVXPY, so that time and memory grow quickly with the number of
+variables (see {help clsp##limitations:Limitations} in {helpb clsp} for
+indicative timings).{p_end}
+
+{marker whatsnew}{...}
+{title:What's new in version 2.0.0}
+
+{pstd}
+Version 2.0.0 follows the CLSP 5.0 methodology of {bf:pylppinv} 5.0.0 and
+{bf:pyclsp} 5.0.0, which it requires:
+
+{p 8 10 2}
+- the bounds on {bf:x} (including the default non-negativity of {bf:nonneg})
+and non-negative slacks of the inequality rows are enforced exactly in both
+steps (bounded-variable least squares in Step 1) instead of being repaired
+afterwards; {bf:replacevalue()} is a safeguard, and the new
+{bf:keepestimates} disables it;{p_end}
+{p 8 10 2}
+- a single value of {bf:lowerbound()} or {bf:upperbound()} applies to all
+variables also when the other bound is given per variable (it bounded only the
+first variable);{p_end}
+{p 8 10 2}
+- rows of {bf:bub()} with a missing value ({bf:+∞}) are dropped;{p_end}
+{p 8 10 2}
+- new options {bf:noslacksign}, {bf:scale}, and {bf:solver()};
+{bf:alpha()} takes a single value (the selection of {it:α} by NRMSE was
+removed);{p_end}
+{p 8 10 2}
+- new stored results: {cmd:e(rank)}, {cmd:e(rho)}, {cmd:e(residual)},
+{cmd:e(zhat0)}, {cmd:e(x_lb)}, {cmd:e(x_ub)}, the statuses of both steps, and
+the achieved errors;{p_end}
+{p 8 10 2}
+- the fitted model is stored in {cmd:e()}, so that {cmd:estat} reproduces it
+exactly;{p_end}
+{p 8 10 2}
+- {bf:if}, {bf:in}, and {cmd:by} were not applied to the data passed to
+{bf:pylppinv} (the whole dataset was used), and {bf:bub()} given as a variable
+produced a Python error; both are fixed;{p_end}
+{p 8 10 2}
+- an unknown option produces an error instead of being ignored, an invalid
+{bf:cvxopt()} a Stata error instead of a Python traceback, and
+{cmd:estat ttest} without a finite NRMSE sample (e.g. {bf:sd(b)} = 0) only the
+note of {bf:pyclsp} instead of the error "no observations".{p_end}
 
 {title:Author}
 
