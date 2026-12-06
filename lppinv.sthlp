@@ -382,10 +382,13 @@ The same estimator is available in Python
 ({browse "https://pypi.org/project/pylppinv/":pylppinv}), R
 ({browse "https://cran.r-project.org/package=rlppinv":rlppinv}), Julia
 ({browse "https://github.com/econcz/LPPinv.jl":LPPinv.jl}, a port of rlppinv)
-and MATLAB ({browse "https://github.com/econcz/mlppinv":mlppinv}), whose Julia
-and MATLAB ports follow the CLSP 5.0 methodology; their READMEs contain similar
-examples with their output (examples with random data differ by the
-random-number generator).
+and MATLAB ({browse "https://github.com/econcz/mlppinv":mlppinv}, which needs
+the Optimization Toolbox only for {it:α} < 1). The MATLAB package is also on
+{browse "https://www.mathworks.com/matlabcentral/fileexchange/185408-mlppinv":MATLAB Central File Exchange}
+and, as {cmd:matlab-mlppinv}, in the conda channel {cmd:ilyabolotov}. Like this
+command, the Julia and MATLAB ports follow the CLSP 5.1 methodology; their
+READMEs contain similar examples with their output (examples with random data
+differ by the random-number generator).
 
 {marker examples}{...}
 {title:Examples}
