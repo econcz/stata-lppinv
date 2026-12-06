@@ -1,5 +1,5 @@
-* CERTIFICATION FILE for lppinv 2.0.0
-* (reference values computed with pylppinv 5.0.0 at alpha = 1)
+* CERTIFICATION FILE for lppinv 2.1.0
+* (reference values computed with pylppinv 5.1.0 at alpha = 1)
 version 16.0
 clear all
 set more off
@@ -22,33 +22,58 @@ matrix bub2 = (1.4631101585975868 \ . \ 0.7974701293065485)
 
 * nonneg: 3 inequality and 2 equality rows, x >= 0
 quietly lppinv nonneg, aub(Aub) bub(bub) aeq(Aeq) beq(beq)
-matrix x_ref = (0.0 \ 0.0 \ 0.0 \ 0.8929245923043385 \ 0.0)
+matrix x_ref = (0.0 \ 0.0 \ 0.0 \ 0.8929245923043384 \ 0.0)
 assert mreldif(e(x), x_ref) < 1e-7
-matrix z_ref = (0.0 \ 0.0 \ 0.0 \ 0.8929245923043385 \ 0.0 \  ///
-    1.9187758970882336 \ 1.1576009931362643 \ 0.9194135673953046)
+matrix z_ref = (0.0 \ 0.0 \ 0.0 \ 0.8929245923043384 \ 0.0 \  ///
+    1.9187758970882338 \ 1.1576009931362639 \ 0.9194135673953056)
 assert mreldif(e(z), z_ref) < 1e-7
 assert e(rank) == 5
 
 * free_bounded: the same rows, -1 <= x <= 2
 quietly lppinv free, aub(Aub) bub(bub) aeq(Aeq) beq(beq) lowerbound(-1) ///
     upperbound(2)
-matrix x_ref = (-0.012217085521187825 \ 0.04999467405900994 \  ///
-    0.7570143519360623 \ 0.37417327062791217 \ -0.7674012591611853)
+matrix x_ref = (-0.012217085521187537 \ 0.04999467405901002 \  ///
+    0.7570143519360617 \ 0.37417327062791184 \ -0.7674012591611845)
 assert mreldif(e(x), x_ref) < 1e-7
-matrix z_ref = (-0.012217085521187825 \ 0.04999467405900994 \  ///
-    0.7570143519360623 \ 0.37417327062791217 \ -0.7674012591611853 \  ///
-    0.4306974158023046 \ 0.13492472055037277 \ 0.06655238432169287)
+matrix z_ref = (-0.012217085521187537 \ 0.04999467405901002 \  ///
+    0.7570143519360617 \ 0.37417327062791184 \ -0.7674012591611845 \  ///
+    0.43069741580230414 \ 0.13492472055037266 \ 0.06655238432169297)
 assert mreldif(e(z), z_ref) < 1e-7
 assert e(rank) == 5
 
 * infinite_row: a missing b_ub (+inf) drops its row and its slack
 quietly lppinv nonneg, aub(Aub) bub(bub2) aeq(Aeq) beq(beq)
-matrix x_ref = (0.0 \ 0.0 \ 0.0 \ 0.8929245923043392 \ 0.0)
+matrix x_ref = (0.0 \ 0.0 \ 0.0 \ 0.8929245923043384 \ 0.0)
 assert mreldif(e(x), x_ref) < 1e-7
-matrix z_ref = (0.0 \ 0.0 \ 0.0 \ 0.8929245923043392 \ 0.0 \  ///
-    1.9187758970882334 \ 0.9194135673953046)
+matrix z_ref = (0.0 \ 0.0 \ 0.0 \ 0.8929245923043384 \ 0.0 \  ///
+    1.9187758970882338 \ 0.9194135673953053)
 assert mreldif(e(z), z_ref) < 1e-7
 assert e(rank) == 4
+assert e(cond_tolerance) == 1e-14
+
+* row_check (5.1.0): x + y = 0, y + z = 1, t = 1e8 with x >= 0; the clipped
+* anchor (0, 1/3, 2/3, 1e8) misses the first row by 100% and is no longer
+* returned (pylppinv 5.0.1), for every alpha
+matrix A7 = (1, 1, 0, 0 \ 0, 1, 1, 0 \ 0, 0, 0, 1)
+matrix b7 = (0 \ 1 \ 1e8)
+matrix x_ref = (0 \ 0 \ 1 \ 1e8)
+foreach a in 0 0.5 1 {
+    quietly lppinv nonneg, aeq(A7) beq(b7) alpha(`a')
+    assert mreldif(e(x), x_ref) < 1e-9 & "`e(final_status)'" == "optimal"
+}
+
+* range (5.1.0): a note for rows of one connected block that differ in
+* scale by 1e15 (> 1e12); a bound of 1e400 is read as missing (unbounded)
+matrix A8 = (1, 1 \ 0, 1)
+matrix b8 = (1e15 + 1 \ 1)
+tempfile log8
+set linesize 255
+log using `log8', text name(range) replace
+lppinv nonneg, aeq(A8) beq(b8) upperbound(1e400)
+log close range
+mata: assert(any(strpos(cat(st_local("log8")), "differ in scale by") :> 0))
+matrix x_ref = (1e15 \ 1)
+assert mreldif(e(x), x_ref) < 1e-12 & e(x_ub)[1, 1] == .
 
 * sample (in and missing values select the rows passed to pylppinv)
 clear
@@ -80,4 +105,20 @@ capture lppinv free, aeq(A5) beq(b5) auditbogus
 assert _rc == 198
 capture lppinv free, aeq(A5) beq(b5) alpha(0.5) cvxopt(max_iter=)
 assert _rc == 198
+* 2.1.0: lowerbound() and upperbound() keep the numbers as typed (numlist
+* kept 13 significant digits: 1866501084.0716588 was 1866501084.072)
+matrix An = (1, 1)
+matrix bn = (1866501090)
+quietly lppinv free, aeq(An) beq(bn) lowerbound(1866501084.0716588 0) ///
+    upperbound(1866501084.0716588 .)
+assert reldif(el(e(x_lb), 1, 1), 1866501084.0716588) == 0
+assert reldif(el(e(x), 1, 1), 1866501084.0716588) < 1e-15
+
+* 2.1.0: bounds of 1e19 at full precision (%25.17g gave the next double)
+quietly lppinv free, aeq(An) beq(bn) lowerbound(1.2345678901234567e+19 0) ///
+    upperbound(1.2345678901234567e+19 .)
+assert el(e(x_lb), 1, 1) == 1.2345678901234567e+19
+assert el(e(x), 1, 1) == 1.2345678901234567e+19
+
 di as res _n "lppinv: all certification checks passed"
+* an extra line to even the total number

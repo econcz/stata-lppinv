@@ -1,9 +1,9 @@
-*! version 2.0.0  27nov2026  I I Bolotov
+*! version 2.1.0  05dec2026  I I Bolotov
 program define lppinv, eclass byable(recall)
 	version 16.0
 	/*
 		lppinv estimates Linear Programming via Regularized Least Squares
-		(LPPinv) with the Python modules pylppinv and pyclsp (5.0.0 or later).
+		(LPPinv) with the Python modules pylppinv and pyclsp (5.1.0 or later).
 		The inequality rows (A_ub, b_ub, with a slack each) and the equality
 		rows (A_eq, b_eq) are the constraint rows of a CLSP problem, solved in
 		two steps: a pseudoinverse estimate with the bounds on x and the slack
@@ -15,7 +15,7 @@ program define lppinv, eclass byable(recall)
 		criterion, not an optimal vertex.
 
 		Author: Ilya Bolotov, MBA, Ph.D.
-		Date: 27 November 2026
+		Date: 5 December 2026
 	*/
 	tempname vars CLSP warnings error
 	// replay last result
@@ -35,8 +35,8 @@ program define lppinv, eclass byable(recall)
 	syntax																	///
 	[anything] [if] [in], [													///
 		AUB(string) AEQ(string) BUB(string) BEQ(string)						///
-		LOWERbound(numlist miss) UPPERbound(numlist miss)					///
-		REPLACEvalue(numlist miss max=1) KEEPestimates noSLACKSign SCALE	///
+		LOWERbound(string) UPPERbound(string)								///
+		REPLACEvalue(string) KEEPestimates noSLACKSign SCALE				///
 		r(int 1) Z(name) RCOND(real 0) TOLerance(real -1)					///
 		ITERationlimit(int 0) noFINAL alpha(numlist max=1 >=0 <=1)			///
 		SOLVer(string) CVXopt(string asis) MISSingokay						///
@@ -47,6 +47,10 @@ program define lppinv, eclass byable(recall)
 		di as err `"option `options' not allowed"'
 		exit 198
 	}
+	// bounds as typed, at full double precision
+	_fullnumlist lowerbound   `"`lowerbound'"'
+	_fullnumlist upperbound   `"`upperbound'"'
+	_fullnumlist replacevalue `"`replacevalue'"' 1
 	if           ustrregexm( `"`anything'"',       "^estat",     1)           {
 		_estat `=ustrregexrf(`"`anything'"',       "^estat", "", 1)', `options'
 		exit 0
@@ -286,6 +290,9 @@ program define _storeall, eclass
 	}
 	loc  code "int(`CLSP'.fixed.sum()) if `CLSP'.fixed is not None else 0"
 	_store   n_fixed,  py(`code'       ) r(e) t(scalar)
+	loc  code "`CLSP'.cond_tolerance"
+	loc  code "`code' if `code' is not None else 1e-14"
+	_store   cond_tolerance, py(`code' ) r(e) t(scalar)
 	foreach  s   in    final seed distribution                                {
 		loc  code   =  cond(! inlist("`s'", "distribution"      ),			///
 							  "`CLSP'.`s'",									///
@@ -445,11 +452,11 @@ program define _reorder, eclass
 	loc cols =  e(C_idx)[1, 2]
 	// e(): hide the internal results, label the rows and columns of the
 	// matrices (C/S/M blocks)
-	foreach  s   in    N iteration_limit r r_max rcond tolerance alpha rank	///
-					   rho residual kappaC kappaB kappaA rmsa rmsa_failures	///
-					   r2_partial nrmse nrmse_partial nrmse_ttest_failures	///
-					   slack_sign scale n_fixed tol_v kkt_error bound_error	///
-					   eq_error                                               {
+	foreach  s   in    N iteration_limit r r_max rcond tolerance			///
+					   cond_tolerance alpha rank rho residual kappaC kappaB ///
+					   kappaA rmsa rmsa_failures r2_partial nrmse			///
+					   nrmse_partial nrmse_ttest_failures slack_sign scale  ///
+					   n_fixed tol_v kkt_error bound_error eq_error           {
 		cap mata:      st_numscalar("e(`s')",      st_numscalar("e(`s')"),  ///
 									anyof(("iteration_limit", "r_max",		///
 										   "tol_v", "rmsa_failures",		///
@@ -697,13 +704,16 @@ from   bz2       import compress,       decompress
 try:
     from   numpy  import nan, inf, array, ndarray, float64, random, isfinite, \
                          where, isnan
+    import clsp   as _clsp
     from   clsp   import CLSP
     import lppinv as _lppinv
     from   lppinv import lppinv
-    if  int(_lppinv.__version__.split('.')[0]) < 5:
+    if  min(tuple(int(v) for v in m.__version__.split('.')[:2])
+            for m in (_clsp, _lppinv)) < (5, 1):
         raise ImportError
 except:
-    SFIToolkit.errprint('pylppinv 5.0.0 or later not found; install from PyPI')
+    SFIToolkit.errprint('pylppinv 5.1.0 or later (with pyclsp 5.1.0 or '
+                        'later) not found; install from PyPI')
     SFIToolkit.error(7102)
 
 def _(x, flag=False, fun=None, **kwargs):              # x for Stata, or fun()
@@ -763,4 +773,38 @@ def _load(s):                                          # ... and back
     m.rng = random.default_rng(m.seed)
     return m
 end
-* an extra line to even the total number
+
+program define _fullnumlist
+	version 16.0
+	/*
+		numlist at full double precision: syntax checks the list as before,
+		but its result keeps 13 significant digits, so each number is taken
+		as typed, written with 18 significant digits (%25.17e: %25.17g
+		dropped a digit, e.g. 1.2345678901234567e+19 became the next double)
+		and kept as typed if that does not give the same double; a token
+		that numlist expands (a range such as 0/5, or 1e400, a missing
+		value) is expanded alone
+	*/
+	args lname list max
+	if (`"`list'"' == "") exit
+	loc 0 `", `lname'(`list')"'
+	syntax , `lname'(numlist miss `=cond("`max'" != "", "max=`max'", "")')
+	loc out
+	foreach t of loc list {
+		if      ustrregexm("`t'", "^\.[a-z]?$") loc out `out' `t'
+		else if (real("`t'") < .)                                           {
+			loc v  = strtrim(string(real("`t'"), "%25.17e"))
+			if (real("`v'") != real("`t'")) loc v `t'
+			loc out `out' `v'
+		}
+		else                                                                {
+			cap numlist "`t'", miss
+			if _rc                                                          {
+				c_local `lname' ``lname''          // as numlist expands it
+				exit
+			}
+			loc out `out' `r(numlist)'
+		}
+	}
+	c_local `lname' `out'
+end
